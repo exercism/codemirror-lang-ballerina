@@ -1,0 +1,119 @@
+# Types
+
+type Dir "north"|"south"|"east"|"west";
+type Small 1|2|-1;
+type MyError distinct error<record {| string code; |}>;
+type Fn function (int, string...) returns int;
+
+==>
+
+Program(TypeDeclaration(type,TypeDefinition,UnionType(UnionType(UnionType(SingletonType(String),"|",SingletonType(String)),"|",SingletonType(String)),"|",SingletonType(String)),";"),TypeDeclaration(type,TypeDefinition,UnionType(UnionType(SingletonType(Number),"|",SingletonType(Number)),"|",SingletonType("-",Number)),";"),TypeDeclaration(type,TypeDefinition,DistinctType(distinct,ParameterizedType(error,TypeArgs("<",RecordType(record,"{|",FieldDeclaration(BuiltinType(string),FieldDefinition,";"),"|}"),">"))),";"),TypeDeclaration(type,TypeDefinition,FunctionType(function,ParamList("(",Parameter(BuiltinType(int)),",",Parameter(BuiltinType(string),"..."),")"),ReturnType(returns,BuiltinType(int))),";"))
+
+# Object type methods without a body
+
+type Obj object {
+    function run() returns int;
+};
+
+==>
+
+Program(TypeDeclaration(type,TypeDefinition,ObjectType(object,ClassBody("{",FunctionDeclaration(function,FunctionName,ParamList("(",")"),ReturnType(returns,BuiltinType(int)),";"),"}")),";"))
+
+# Client class with remote methods
+
+public isolated client class Db {
+    private final string url;
+    remote isolated function query(string q) returns stream<record {}, error?> {
+        return new;
+    }
+}
+
+==>
+
+Program(Modifier(public),Modifier(isolated),Modifier(client),ClassDeclaration(class,TypeDefinition,ClassBody("{",Modifier(private),Modifier(final),FieldDeclaration(BuiltinType(string),FieldDefinition,";"),Modifier(remote),Modifier(isolated),FunctionDeclaration(function,FunctionName,ParamList("(",Parameter(BuiltinType(string),VariableDefinition),")"),ReturnType(returns,ParameterizedType(stream,TypeArgs("<",RecordType(record,"{","}"),",",OptionalType(BuiltinType(error),"?"),">"))),Block("{",ReturnStatement(return,NewExpression(new),";"),"}")),"}")))
+
+# Default, included and rest parameters
+
+function opts(int a, int b = 2, *Options rest, string... names) {
+}
+
+==>
+
+Program(FunctionDeclaration(function,FunctionName,ParamList("(",Parameter(BuiltinType(int),VariableDefinition),",",Parameter(BuiltinType(int),VariableDefinition,"=",Number),",",Parameter("*",TypeName,VariableDefinition),",",Parameter(BuiltinType(string),"...",VariableDefinition),")"),Block("{","}")))
+
+# Workers and actions
+
+function workers() returns int {
+    worker w1 returns int {
+        int x = 10;
+        x -> w2;
+        return x;
+    }
+    worker w2 {
+        int y = <- w1;
+    }
+    future<int> f = start compute();
+    return check wait f;
+}
+
+==>
+
+Program(FunctionDeclaration(function,FunctionName,ParamList("(",")"),ReturnType(returns,BuiltinType(int)),Block("{",WorkerDeclaration(worker,VariableDefinition,ReturnType(returns,BuiltinType(int)),Block("{",VariableDeclaration(BuiltinType(int),VariableDefinition,"=",Number,";"),ExpressionStatement(RemoteCallExpression(VariableName,"->",PropertyName),";"),ReturnStatement(return,VariableName,";"),"}")),WorkerDeclaration(worker,VariableDefinition,Block("{",VariableDeclaration(BuiltinType(int),VariableDefinition,"=",WorkerReceiveExpression("<-",VariableName),";"),"}")),VariableDeclaration(ParameterizedType(future,TypeArgs("<",BuiltinType(int),">")),VariableDefinition,"=",StartAction(start,CallExpression(VariableName,ArgList("(",")"))),";"),ReturnStatement(return,CheckExpression(check,WaitAction(wait,VariableName)),";"),"}")))
+
+# Transactions
+
+function trx() returns error? {
+    transaction {
+        check commit;
+    }
+    retry<MyRetry> (3) {
+        doIt();
+    }
+}
+
+==>
+
+Program(FunctionDeclaration(function,FunctionName,ParamList("(",")"),ReturnType(returns,OptionalType(BuiltinType(error),"?")),Block("{",TransactionStatement(transaction,Block("{",ExpressionStatement(CheckExpression(check,SpecialExpression(commit)),";"),"}")),RetryStatement(retry,TypeArgs("<",TypeName,">"),ArgList("(",Number,")"),Block("{",ExpressionStatement(CallExpression(VariableName,ArgList("(",")")),";"),"}")),"}")))
+
+# More query clauses
+
+function queries(Person[] people) {
+    var t = table key(id) from var p in people
+        select {id: p.id, name: p.name}
+        on conflict error("dup");
+    var g = from var {name, age} in people
+        group by name
+        select {name, total: sum(age)};
+    var j = from var p in people
+        outer join var d in depts on p.dept equals d.id
+        order by p.name ascending
+        select [p.name, d?.name];
+}
+
+==>
+
+Program(FunctionDeclaration(function,FunctionName,ParamList("(",Parameter(ArrayType(TypeName,"[","]"),VariableDefinition),")"),Block("{",VariableDeclaration(var,VariableDefinition,"=",QueryExpression(QueryConstructType(table,KeySpecifier(key,"(",PropertyName,")")),FromClause(from,var,VariableDefinition,in,VariableName),SelectClause(select,MappingConstructor("{",Field(PropertyName,":",MemberExpression(VariableName,".",PropertyName)),",",Field(PropertyName,":",MemberExpression(VariableName,".",PropertyName)),"}")),OnConflictClause(on,conflict,ErrorConstructor(error,ArgList("(",String,")")))),";"),VariableDeclaration(var,VariableDefinition,"=",QueryExpression(FromClause(from,var,MappingBindingPattern("{",FieldBindingPattern(PropertyName),",",FieldBindingPattern(PropertyName),"}"),in,VariableName),GroupByClause(group,by,GroupingKey(VariableName)),SelectClause(select,MappingConstructor("{",ShorthandField(VariableName),",",Field(PropertyName,":",CallExpression(VariableName,ArgList("(",VariableName,")"))),"}"))),";"),VariableDeclaration(var,VariableDefinition,"=",QueryExpression(FromClause(from,var,VariableDefinition,in,VariableName),JoinClause(outer,join,var,VariableDefinition,in,VariableName,on,MemberExpression(VariableName,".",PropertyName),equals,MemberExpression(VariableName,".",PropertyName)),OrderByClause(order,by,OrderKey(MemberExpression(VariableName,".",PropertyName),ascending)),SelectClause(select,ListConstructor("[",MemberExpression(VariableName,".",PropertyName),",",MemberExpression(VariableName,"?.",PropertyName),"]"))),";"),"}")))
+
+# Tuple, intersection and function types
+
+function f() {
+    [int, string...] tup = [1, "a", "b"];
+    readonly & int[] frozen = [1];
+    function (int) returns int f2 = (n) => n + 1;
+    int:Signed32 small = 5;
+}
+
+==>
+
+Program(FunctionDeclaration(function,FunctionName,ParamList("(",")"),Block("{",VariableDeclaration(TupleType("[",BuiltinType(int),",",BuiltinType(string),"...","]"),VariableDefinition,"=",ListConstructor("[",Number,",",String,",",String,"]"),";"),VariableDeclaration(IntersectionType(BuiltinType(readonly),"&",ArrayType(BuiltinType(int),"[","]")),VariableDefinition,"=",ListConstructor("[",Number,"]"),";"),VariableDeclaration(FunctionType(function,ParamList("(",Parameter(BuiltinType(int)),")"),ReturnType(returns,BuiltinType(int))),VariableDefinition,"=",ArrowFunction(InferredParamList("(",VariableDefinition,")"),"=>",BinaryExpression(VariableName,"+",Number)),";"),VariableDeclaration(QualifiedType(ModulePrefix,":",TypeName),VariableDefinition,"=",Number,";"),"}")))
+
+# Client resource access
+
+function f() returns error? {
+    string quote = check cl->/;
+    json j = check cl->/orders/[id].post(payload);
+}
+
+==>
+
+Program(FunctionDeclaration(function,FunctionName,ParamList("(",")"),ReturnType(returns,OptionalType(BuiltinType(error),"?")),Block("{",VariableDeclaration(BuiltinType(string),VariableDefinition,"=",CheckExpression(check,ResourceAccessExpression(VariableName,"->","/")),";"),VariableDeclaration(BuiltinType(json),VariableDefinition,"=",CheckExpression(check,CallExpression(MemberExpression(ResourceAccessExpression(VariableName,"->","/",PathSegment,"/","[",VariableName,"]"),".",PropertyName),ArgList("(",VariableName,")"))),";"),"}")))

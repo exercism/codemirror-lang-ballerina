@@ -11,21 +11,36 @@
             import { EditorView, basicSetup } from "codemirror";
             import { ballerina } from "./src/index.ts";
 
-            const doc = `
-      # Booleans
+            const doc = `import ballerina/io;
 
-      true
-      false
+type Person record {|
+    string name;
+    int age;
+|};
 
-      # Integers
+# Returns the names of the adults, oldest first.
+function adults(Person[] people) returns string[] {
+    return from var person in people
+        where person.age >= 18
+        order by person.age descending
+        select person.name;
+}
 
-      5
-      1000
-
-      # Floating-point numbers
-
-      3.2
-      1.134123
+public function main() returns error? {
+    Person[] people = [{name: "Ada", age: 36}, {name: "Tim", age: 12}];
+    foreach string name in adults(people) {
+        io:println(string \`Hello, \${name}!\`);
+    }
+    int total = check int:fromString("42");
+    match total {
+        0 => {
+            io:println("none");
+        }
+        _ => {
+            io:println(total);
+        }
+    }
+}
       `
 
             new EditorView({

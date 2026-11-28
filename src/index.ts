@@ -64,7 +64,8 @@ export const ballerinaLanguage = LRLanguage.define({
         "VariableDefinition ArgumentName": t.definition(t.variableName),
         FunctionName: t.function(t.definition(t.variableName)),
         "CallExpression/VariableName CallExpression/QualifiedName/VariableName": t.function(t.variableName),
-        "CallExpression/MemberExpression/PropertyName! RemoteCallExpression/PropertyName!": t.function(t.propertyName),
+        "CallExpression/MemberExpression/PropertyName! CallExpression/RemoteCallExpression/PropertyName!":
+          t.function(t.propertyName),
         "PropertyName!": t.propertyName,
         FieldDefinition: t.definition(t.propertyName),
         TypeName: t.typeName,

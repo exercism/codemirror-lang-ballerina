@@ -79,6 +79,7 @@ FunctionDeclaration {
 
 functionBody {
   Block |
+  ";" |
   "=>" expression ";" |
   "=" Annotation* kw<"external"> ";"
 }
@@ -405,6 +406,9 @@ expression[@isGroup=Expression] {
   UnaryExpression |
   TypeCastExpression |
   CheckExpression |
+  TrapExpression |
+  StartAction |
+  WaitAction |
   BinaryExpression |
   RangeExpression |
   TypeTestExpression |
@@ -464,7 +468,9 @@ IndexExpression { expression !member "[" commaSep1<expression> "]" }
 
 CallExpression { expression !call ArgList }
 
-RemoteCallExpression { expression !member "->" PropertyName ArgList }
+// The call that follows, as in `cl->get("/")`, wraps this node. Without a
+// call, as in `x -> w2`, it sends a value to a worker.
+RemoteCallExpression { expression !member "->" PropertyName }
 
 ResourceAccessExpression {
   expression !member "->" "/" (resourceAccessSegment (pathSlash resourceAccessSegment)*)?
@@ -516,9 +522,13 @@ TypeCastExpression {
   !prefix "<" Annotation* type? ">" expression
 }
 
-CheckExpression {
-  !prefix (kw<"check"> | kw<"checkpanic"> | kw<"trap"> | kw<"start"> | kw<"wait">) expression
-}
+CheckExpression { !prefix (kw<"check"> | kw<"checkpanic">) expression }
+
+TrapExpression { !prefix kw<"trap"> expression }
+
+StartAction { !prefix kw<"start"> expression }
+
+WaitAction { !prefix kw<"wait"> expression }
 
 BinaryExpression {
   expression !mult ("*" | "/" | "%") expression |
