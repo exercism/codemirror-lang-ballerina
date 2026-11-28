@@ -1,30 +1,684 @@
-@top Program { expression* }
+// A Lezer grammar for Ballerina (Swan Lake).
+//
+// A statement can start with a type (`Foo[] xs = [];`) or with an expression
+// (`foo[i] = 1;`), and the parser can't tell them apart until later in the
+// line. The `~ambig` markers let it try both readings and keep the one that
+// parses.
 
-@skip { LineComment | whitespace }
-
-expression {
-  literal
+@precedence {
+  newArgs,
+  typeArray,
+  typeOptional,
+  typeIntersection @left,
+  typeUnion @left,
+  typeFunction @right,
+  typeArgs,
+  onClause,
+  member @left,
+  call @left,
+  prefix,
+  mult @left,
+  add @left,
+  shift @left,
+  range @left,
+  rel @left,
+  equal @left,
+  bitAnd @left,
+  bitXor @left,
+  bitOr @left,
+  and @left,
+  or @left,
+  elvis @right,
+  ternary @right,
+  arrow @right,
+  query @right,
+  statement,
+  readonlyModifier
 }
 
-literal {
-  BooleanLiteral |
-  IntegerLiteral |  
-  FloatingPointLiteral
+@top Program { (ImportDeclaration | moduleItem | ";")* }
+
+@skip { space | LineComment | DocComment }
+
+// Module level
+
+ImportDeclaration {
+  kw<"import"> (OrgName "/")? ModuleName (kw<"as"> ImportPrefix)? ";"
+}
+
+OrgName { identifier }
+
+ModuleName { identifier ("." identifier)* }
+
+ImportPrefix { identifier }
+
+moduleItem {
+  Annotation* Modifier* (
+    FunctionDeclaration |
+    TypeDeclaration |
+    ClassDeclaration |
+    ServiceDeclaration |
+    ListenerDeclaration |
+    ConstDeclaration |
+    EnumDeclaration |
+    AnnotationDeclaration |
+    XmlnsDeclaration |
+    ModuleVariableDeclaration
+  )
+}
+
+Modifier {
+  kw<"public"> | kw<"private"> | kw<"isolated"> | kw<"transactional"> | kw<"final"> |
+  kw<"configurable"> | kw<"client"> | kw<"remote"> | kw<"abstract"> |
+  !readonlyModifier kw<"readonly">
+}
+
+FunctionDeclaration {
+  kw<"function"> FunctionName ParamList ReturnType? functionBody
+}
+
+functionBody {
+  Block |
+  "=>" expression ";" |
+  "=" Annotation* kw<"external"> ";"
+}
+
+ResourceFunctionDeclaration {
+  kw<"resource"> kw<"function"> AccessorName ResourcePath ParamList ReturnType? functionBody
+}
+
+AccessorName { identifier }
+
+ResourcePath {
+  "." | pathSegment ("/" pathSegment)*
+}
+
+pathSegment {
+  PathSegment { identifier } |
+  ResourceParameter { "[" Annotation* type "..."? VariableDefinition? "]" }
+}
+
+ParamList { "(" commaSep<Parameter> ")" }
+
+Parameter {
+  Annotation* "*"? type "..."? VariableDefinition? ("=" expression)?
+}
+
+ReturnType { kw<"returns"> Annotation* type }
+
+TypeDeclaration { kw<"type"> TypeDefinition type ";" }
+
+ClassDeclaration { kw<"class"> TypeDefinition ClassBody }
+
+ClassBody { "{" objectMember* "}" }
+
+objectMember {
+  Annotation* Modifier* (
+    FunctionDeclaration |
+    ResourceFunctionDeclaration |
+    FieldDeclaration |
+    TypeInclusion
+  )
+}
+
+FieldDeclaration { type FieldDefinition ("=" expression)? ";" }
+
+TypeInclusion { "*" type ";" }
+
+ServiceDeclaration {
+  kw<"service"> (TypeName | QualifiedType)? ServicePath? kw<"on"> commaSep1<expression> ClassBody
+}
+
+ServicePath { String | ("/" PathSegment { identifier }?)+ }
+
+ListenerDeclaration {
+  kw<"listener"> type? VariableDefinition "=" expression ";"
+}
+
+ConstDeclaration {
+  kw<"const"> type? VariableDefinition "=" expression ";"
+}
+
+EnumDeclaration {
+  kw<"enum"> TypeDefinition EnumBody
+}
+
+EnumBody { "{" commaSep<EnumMember> "}" }
+
+EnumMember { Annotation* VariableDefinition ("=" expression)? }
+
+AnnotationDeclaration {
+  kw<"annotation"> type? VariableDefinition (kw<"on"> commaSep1<attachPoint+>)? ";"
+}
+
+attachPoint {
+  kw<"source"> | kw<"type"> | kw<"class"> | kw<"function"> | kw<"return"> | kw<"parameter"> |
+  kw<"field"> | kw<"listener"> | kw<"service"> | kw<"annotation"> | kw<"var"> | kw<"const"> |
+  kw<"worker"> | kw<"object"> | kw<"record"> | kw<"external"> | kw<"resource"> | kw<"remote">
+}
+
+XmlnsDeclaration { kw<"xmlns"> String (kw<"as"> VariableDefinition)? ";" }
+
+ModuleVariableDeclaration {
+  (type | kw<"var">) bindingPattern ("=" (expression | "?"))? ";"
+}
+
+Annotation { "@" (TypeName | QualifiedType) MappingConstructor? }
+
+// Types
+
+type {
+  TypeName |
+  QualifiedType |
+  BuiltinType |
+  ParameterizedType |
+  TableType |
+  NilType { "(" ")" ~ambig } |
+  ParenthesizedType { "(" type ")" } |
+  ArrayType { type !typeArray "[" (Number | "*")? "]" } |
+  OptionalType { type ~opt "?" } |
+  IntersectionType { type !typeIntersection "&" type } |
+  UnionType { type !typeUnion "|" type } |
+  TupleType { "[" commaSep1<type ("..." )?> "]" } |
+  RecordType |
+  ObjectType |
+  FunctionType |
+  DistinctType { kw<"distinct"> type } |
+  SingletonType { literalValue ~ambig | "-" Number ~ambig }
+}
+
+BuiltinType {
+  kw<"int"> | kw<"float"> | kw<"decimal"> | kw<"string"> | kw<"boolean"> | kw<"byte"> |
+  kw<"json"> | kw<"xml"> | kw<"anydata"> | kw<"any"> | kw<"never"> | kw<"handle"> |
+  kw<"readonly"> | kw<"error"> ~ambig | kw<"map"> ~ambig | kw<"stream"> ~ambig | kw<"future"> | kw<"typedesc">
+}
+
+ParameterizedType {
+  (kw<"map"> | kw<"error"> | kw<"stream"> | kw<"future"> | kw<"typedesc"> | kw<"xml">) !typeArgs TypeArgs
+}
+
+TableType { kw<"table"> TypeArgs KeySpecifier? }
+
+KeySpecifier { ckw<"key"> ("(" commaSep<identifier> ")" | TypeArgs) }
+
+TypeArgs { "<" commaSep1<type> ">" }
+
+QualifiedType { ModulePrefix ":" TypeName }
+
+RecordType {
+  kw<"record"> (
+    "{" recordField* "}" |
+    "{|" recordField* "|}"
+  )
+}
+
+recordField {
+  Annotation* (
+    FieldDeclaration { (!readonlyModifier kw<"readonly">)? type FieldDefinition "?"? ("=" expression)? ";" } |
+    TypeInclusion |
+    RestField { type "..." ";" }
+  )
+}
+
+ObjectType { kw<"object"> ClassBody ~ambig }
+
+FunctionType { kw<"function"> ParamList !typeFunction ReturnType? }
+
+// Statements
+
+Block[@dynamicPrecedence=1] { !statement "{" ~ambig statement* "}" }
+
+statement[@isGroup=Statement] {
+  VariableDeclaration |
+  AssignmentStatement |
+  CompoundAssignmentStatement |
+  ExpressionStatement |
+  IfStatement |
+  WhileStatement |
+  ForeachStatement |
+  MatchStatement |
+  ReturnStatement |
+  BreakStatement |
+  ContinueStatement |
+  PanicStatement |
+  FailStatement |
+  Block |
+  LockStatement |
+  DoStatement |
+  TransactionStatement |
+  RetryStatement |
+  RollbackStatement |
+  ForkStatement |
+  WorkerDeclaration |
+  XmlnsDeclaration
+}
+
+VariableDeclaration {
+  Annotation* kw<"final">? (type | kw<"var">) bindingPattern ("=" expression)? ";"
+}
+
+bindingPattern {
+  VariableDefinition |
+  ListBindingPattern |
+  MappingBindingPattern |
+  ErrorBindingPattern
+}
+
+ListBindingPattern[@dynamicPrecedence=-1] {
+  "[" commaSep1<bindingPattern | RestBindingPattern> "]"
+}
+
+MappingBindingPattern {
+  "{" commaSep<FieldBindingPattern | RestBindingPattern> "}"
+}
+
+FieldBindingPattern { PropertyName (":" bindingPattern)? }
+
+RestBindingPattern { "..." VariableDefinition }
+
+ErrorBindingPattern {
+  kw<"error"> TypeName? "(" commaSep<bindingPattern | NamedArgBindingPattern | RestBindingPattern> ")"
+}
+
+NamedArgBindingPattern { PropertyName "=" bindingPattern }
+
+AssignmentStatement { expression "=" expression ";" }
+
+CompoundAssignmentStatement { expression CompoundAssignOp expression ";" }
+
+CompoundAssignOp {
+  "+=" | "-=" | "*=" | "/=" | "%=" | "&=" | "|=" | "^=" | "<<=" | ">" ">=" | ">" ">" ">="
+}
+
+ExpressionStatement { expression ";" }
+
+IfStatement {
+  kw<"if"> expression Block (kw<"else"> (IfStatement | Block))?
+}
+
+WhileStatement { kw<"while"> expression Block OnFailClause? }
+
+ForeachStatement {
+  kw<"foreach"> (type | kw<"var">) bindingPattern kw<"in"> expression Block OnFailClause?
+}
+
+MatchStatement { kw<"match"> expression MatchBody OnFailClause? }
+
+MatchBody { "{" MatchClause* "}" }
+
+MatchClause {
+  matchPattern ("|" matchPattern)* MatchGuard? "=>" Block
+}
+
+MatchGuard { kw<"if"> expression }
+
+matchPattern {
+  literalValue |
+  "-" Number |
+  VariableName |
+  QualifiedName |
+  kw<"var"> bindingPattern |
+  ListMatchPattern |
+  MappingMatchPattern |
+  ErrorMatchPattern
+}
+
+ListMatchPattern {
+  "[" commaSep<matchPattern | RestMatchPattern> "]"
+}
+
+MappingMatchPattern {
+  "{" commaSep<FieldMatchPattern | RestMatchPattern> "}"
+}
+
+FieldMatchPattern { PropertyName ":" matchPattern }
+
+RestMatchPattern { "..." kw<"var"> VariableDefinition }
+
+ErrorMatchPattern {
+  kw<"error"> TypeName? "(" commaSep<matchPattern | NamedArgMatchPattern | RestMatchPattern> ")"
+}
+
+NamedArgMatchPattern { PropertyName "=" matchPattern }
+
+ReturnStatement { kw<"return"> expression? ";" }
+
+BreakStatement { kw<"break"> ";" }
+
+ContinueStatement { kw<"continue"> ";" }
+
+PanicStatement { kw<"panic"> expression ";" }
+
+FailStatement { kw<"fail"> expression ";" }
+
+LockStatement { kw<"lock"> Block OnFailClause? }
+
+DoStatement { kw<"do"> Block OnFailClause? }
+
+OnFailClause {
+  kw<"on"> kw<"fail"> ((type | kw<"var">) VariableDefinition)? Block
+}
+
+TransactionStatement { kw<"transaction"> Block OnFailClause? }
+
+RetryStatement {
+  kw<"retry"> TypeArgs? ArgList? (Block OnFailClause? | TransactionStatement)
+}
+
+RollbackStatement { kw<"rollback"> expression? ";" }
+
+ForkStatement { kw<"fork"> "{" WorkerDeclaration* "}" }
+
+WorkerDeclaration {
+  Annotation* kw<"worker"> VariableDefinition ReturnType? Block OnFailClause?
+}
+
+QueryAction { FromClause queryClause* DoClause }
+
+DoClause { kw<"do"> Block }
+
+// Expressions
+
+expression[@isGroup=Expression] {
+  literalValue ~ambig |
+  TemplateString |
+  ByteArrayLiteral |
+  VariableName |
+  QualifiedName |
+  self |
+  ParenthesizedExpression |
+  ListConstructor |
+  MappingConstructor |
+  TableConstructor |
+  MemberExpression |
+  IndexExpression |
+  XmlStepExpression |
+  CallExpression |
+  RemoteCallExpression |
+  ResourceAccessExpression |
+  WorkerSendExpression |
+  NewExpression |
+  ErrorConstructor |
+  ObjectConstructor |
+  FunctionExpression |
+  ArrowFunction |
+  UnaryExpression |
+  TypeCastExpression |
+  CheckExpression |
+  BinaryExpression |
+  RangeExpression |
+  TypeTestExpression |
+  ConditionalExpression |
+  LetExpression |
+  QueryExpression |
+  QueryAction |
+  SpecialExpression |
+  WorkerReceiveExpression
+}
+
+literalValue {
+  Number ~ambig | String ~ambig | BooleanLiteral ~ambig | NilLiteral | NullLiteral ~ambig
+}
+
+BooleanLiteral { kw<"true"> | kw<"false"> }
+
+NilLiteral { "(" ")" ~ambig }
+
+NullLiteral { kw<"null"> }
+
+self { kw<"self"> }
+
+ParenthesizedExpression { "(" expression ")" }
+
+ListConstructor { "[" commaSep<expression | Spread> "]" }
+
+Spread { "..." expression }
+
+MappingConstructor {
+  "{" ~ambig commaSep<Field | ShorthandField | Spread> "}"
+}
+
+Field { (PropertyName | String) ":" expression }
+
+ShorthandField { VariableName }
+
+TableConstructor {
+  kw<"table"> KeySpecifier? "[" commaSep<MappingConstructor> "]"
+}
+
+MemberExpression {
+  expression !member ("." | "?.") PropertyName |
+  expression !member ".@" (TypeName | QualifiedType)
+}
+
+XmlStepExpression {
+  expression !member "/" (xmlNamePattern | "*" | "**" "/" xmlNamePattern) |
+  expression !member "." xmlNamePattern
+}
+
+xmlNamePattern { "<" commaSep1<"*" | XmlName> ">" ~ambig }
+
+XmlName { identifier ~ambig | ModulePrefix ":" (identifier ~ambig | "*") }
+
+IndexExpression { expression !member "[" commaSep1<expression> "]" }
+
+CallExpression { expression !call ArgList }
+
+RemoteCallExpression { expression !member "->" PropertyName ArgList }
+
+ResourceAccessExpression {
+  expression !member "->" "/" (resourceAccessSegment ("/" resourceAccessSegment)*)? ("." PropertyName)? ArgList?
+}
+
+resourceAccessSegment {
+  PathSegment { identifier } |
+  "[" "..."? expression "]"
+}
+
+WorkerSendExpression { expression !member "->>" VariableName }
+
+// A built-in type can be passed as a value, as in `x.ensureType(string)`.
+ArgList { "(" commaSep<expression | NamedArgument | Spread | BuiltinType> ")" }
+
+NamedArgument { ArgumentName "=" expression }
+
+ArgumentName { identifier }
+
+NewExpression {
+  kw<"new"> ((TypeName | QualifiedType)? !newArgs ArgList)?
+}
+
+ErrorConstructor {
+  kw<"error"> ~ambig (TypeName | QualifiedType)? ArgList
+}
+
+exprModifiers { (kw<"isolated"> | kw<"transactional"> | kw<"client"> | kw<"service">)+ }
+
+ObjectConstructor {
+  exprModifiers? kw<"object"> ClassBody ~ambig
+}
+
+FunctionExpression {
+  exprModifiers? kw<"function"> ParamList ReturnType? (Block | "=>" expression)
+}
+
+ArrowFunction {
+  (VariableDefinition | InferredParamList) "=>" !arrow expression
+}
+
+InferredParamList { "(" commaSep1<VariableDefinition> ")" | "(" ")" ~ambig }
+
+UnaryExpression {
+  !prefix ("!" | "-" | "+" | "~" | kw<"typeof">) expression
+}
+
+TypeCastExpression {
+  !prefix "<" Annotation* type? ">" expression
+}
+
+CheckExpression {
+  !prefix (kw<"check"> | kw<"checkpanic"> | kw<"trap"> | kw<"start"> | kw<"wait">) expression
+}
+
+BinaryExpression {
+  expression !mult ("*" | "/" | "%") expression |
+  expression !add ("+" | "-") expression |
+  expression !shift ("<<" | ">" ">" | ">" ">" ">") expression |
+  expression !rel ("<" | ">" | "<=" | ">=") expression |
+  expression !equal ("==" | "!=" | "===" | "!==") expression |
+  expression !bitAnd "&" expression |
+  expression !bitXor "^" expression |
+  expression !bitOr "|" expression |
+  expression !and "&&" expression |
+  expression !or "||" expression |
+  expression !elvis "?:" expression
+}
+
+RangeExpression { expression !range ("..." | "..<") expression }
+
+TypeTestExpression { expression !rel ("!" kw<"is"> | kw<"is">) type ~opt }
+
+ConditionalExpression { expression !ternary "?" expression ":" expression }
+
+LetExpression {
+  kw<"let"> commaSep1<LetVariable> kw<"in"> !query expression
+}
+
+LetVariable { Annotation* (type | kw<"var">) bindingPattern "=" expression }
+
+SpecialExpression { kw<"commit"> | kw<"flush"> VariableName? }
+
+WorkerReceiveExpression { !prefix "<-" VariableName }
+
+QueryExpression {
+  queryConstructType?
+  FromClause
+  queryClause*
+  (SelectClause | CollectClause)
+  (!onClause OnConflictClause)?
+}
+
+queryConstructType {
+  QueryConstructType { kw<"table"> KeySpecifier? | kw<"stream"> ~ambig | kw<"map"> ~ambig }
+}
+
+FromClause {
+  kw<"from"> (type | kw<"var">) bindingPattern kw<"in"> expression
+}
+
+queryClause {
+  FromClause |
+  WhereClause { kw<"where"> expression } |
+  LetClause { kw<"let"> commaSep1<LetVariable> } |
+  JoinClause {
+    kw<"outer">? kw<"join"> (type | kw<"var">) bindingPattern kw<"in"> expression
+    kw<"on"> expression kw<"equals"> expression
+  } |
+  OrderByClause { kw<"order"> kw<"by"> commaSep1<OrderKey> } |
+  LimitClause { kw<"limit"> expression } |
+  GroupByClause { ckw<"group"> kw<"by"> commaSep1<GroupingKey> }
+}
+
+OrderKey { expression (kw<"ascending"> | kw<"descending">)? }
+
+GroupingKey { expression | (type | kw<"var">) VariableDefinition "=" expression }
+
+SelectClause { kw<"select"> !query expression }
+
+CollectClause { ckw<"collect"> !query expression }
+
+OnConflictClause { kw<"on"> kw<"conflict"> expression }
+
+// Templates
+
+TemplateString { (kw<"string"> | kw<"xml"> | kw<"re">)? templateBody }
+
+ByteArrayLiteral { (kw<"base16"> | kw<"base64">) byteArrayBody }
+
+@skip {} {
+  templateBody { templateStart (templateContent | Interpolation)* templateEnd }
+
+  byteArrayBody { templateStart templateContent? templateEnd }
+}
+
+Interpolation { InterpolationStart expression InterpolationEnd }
+
+// Names
+
+VariableName { identifier ~ambig }
+
+VariableDefinition { identifier ~ambig }
+
+TypeName { identifier ~ambig }
+
+TypeDefinition { identifier }
+
+FunctionName { identifier }
+
+FieldDefinition { identifier }
+
+PropertyName {
+  identifier | kw<"map"> | kw<"join"> | kw<"start"> | kw<"error"> | kw<"from"> |
+  kw<"string"> | kw<"int"> | kw<"float"> | kw<"decimal"> | kw<"boolean"> | kw<"xml"> |
+  kw<"table"> | kw<"order"> | kw<"limit">
+}
+
+QualifiedName { ModulePrefix ":" VariableName }
+
+kw<word> { @specialize[@name={word}]<identifier, word> }
+
+// A word that is a keyword in some places and a name in others.
+ckw<word> { @extend[@name={word}]<identifier, word> }
+
+commaSep<content> { (content ("," content)*)? }
+
+commaSep1<content> { content ("," content)* }
+
+@external tokens modulePrefix from "./tokens" { ModulePrefix }
+
+@local tokens {
+  InterpolationStart[closedBy=InterpolationEnd] { "${" }
+  templateEnd { "`" }
+  @else templateContent
 }
 
 @tokens {
-  whitespace { @whitespace+ }  
-  digit { @digit }
-
-  IntegerLiteral { digit+ }
-
-  FloatingPointLiteral { digit+ "." digit+ }
-
-  BooleanLiteral { "true" | "false" }
-
-  @precedence { FloatingPointLiteral, IntegerLiteral }
+  space { $[ \t\n\r\u{feff}]+ }
 
   LineComment { "//" ![\n]* }
+
+  DocComment { "#" ![\n]* }
+
+  identifierStart { @asciiLetter | "_" | $[\u{a1}-\u{fefe}\u{ff00}-\u{10ffff}] | identifierEscape }
+
+  identifierChar { identifierStart | @digit }
+
+  identifierEscape { "\\" ![a-zA-Z0-9\n] | "\\u{" $[0-9a-fA-F]+ "}" }
+
+  identifier { identifierStart identifierChar* | "'" identifierChar+ }
+
+  hexDigit { @digit | $[a-fA-F] }
+
+  Number {
+    "0" $[xX] hexDigit+ ("." hexDigit*)? ($[pP] $[+\-]? @digit+)? |
+    (@digit+ ("." @digit+)? | "." @digit+) ($[eE] $[+\-]? @digit+)? $[fFdD]?
+  }
+
+  @precedence { Number, "..<", "...", ".@", "." }
+
+  String { '"' (!["\\\n] | "\\" _)* '"' }
+
+  templateStart { "`" }
+
+  InterpolationEnd[openedBy=InterpolationStart] { "}" }
+
+  @precedence { LineComment, "/=", "/" }
+
+  "(" ")" "[" "]" "{" "}" "{|" "|}"
+  "." "," ";" ":" "?" "@" "=>" "->" "->>" "<-" "..." "..<" ".@" "?." "?:"
+  "=" "+=" "-=" "*=" "/=" "%=" "&=" "|=" "^=" "<<="
+  "+" "-" "*" "/" "%" "!" "~" "<" ">" "<=" ">=" "<<" "==" "!=" "===" "!=="
+  "&" "&&" "|" "||" "^" "**"
 }
 
 @detectDelim
