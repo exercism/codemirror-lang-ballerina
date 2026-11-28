@@ -152,8 +152,8 @@ AnnotationDeclaration {
 }
 
 attachPoint {
-  kw<"source"> | kw<"type"> | kw<"class"> | kw<"function"> | kw<"return"> | kw<"parameter"> |
-  kw<"field"> | kw<"listener"> | kw<"service"> | kw<"annotation"> | kw<"var"> | kw<"const"> |
+  ckw<"source"> | kw<"type"> | kw<"class"> | kw<"function"> | kw<"return"> | ckw<"parameter"> |
+  ckw<"field"> | kw<"listener"> | kw<"service"> | kw<"annotation"> | kw<"var"> | kw<"const"> |
   kw<"worker"> | kw<"object"> | kw<"record"> | kw<"external"> | kw<"resource"> | kw<"remote">
 }
 
@@ -199,7 +199,7 @@ ParameterizedType {
 
 TableType { kw<"table"> TypeArgs KeySpecifier? }
 
-KeySpecifier { ckw<"key"> ("(" commaSep<identifier> ")" | TypeArgs) }
+KeySpecifier { ckw<"key"> ("(" commaSep<PropertyName> ")" | TypeArgs) }
 
 TypeArgs { "<" commaSep1<type> ">" }
 
@@ -467,7 +467,7 @@ CallExpression { expression !call ArgList }
 RemoteCallExpression { expression !member "->" PropertyName ArgList }
 
 ResourceAccessExpression {
-  expression !member "->" "/" (resourceAccessSegment ("/" resourceAccessSegment)*)? ("." PropertyName)? ArgList?
+  expression !member "->" "/" (resourceAccessSegment (pathSlash resourceAccessSegment)*)?
 }
 
 resourceAccessSegment {
@@ -635,6 +635,8 @@ commaSep<content> { (content ("," content)*)? }
 commaSep1<content> { content ("," content)* }
 
 @external tokens modulePrefix from "./tokens" { ModulePrefix }
+
+@external tokens pathSlash from "./tokens" { pathSlash[@name="/"] }
 
 @local tokens {
   InterpolationStart[closedBy=InterpolationEnd] { "${" }

@@ -2,9 +2,9 @@
 // `int:max`. Ballerina allows no space around the colon of a qualified
 // name, so `a ? b : c` and `{a: b}` stay as they are.
 import { ExternalTokenizer } from "@lezer/lr";
-import { ModulePrefix } from "./syntax.grammar.terms";
+import { ModulePrefix, pathSlash as pathSlashTerm } from "./syntax.grammar.terms";
 
-const colon = 58, quote = 39, backslash = 92;
+const colon = 58, slash = 47, quote = 39, backslash = 92;
 
 function isIdentifierChar(ch) {
   return (ch >= 48 && ch <= 57) || (ch >= 65 && ch <= 90) || (ch >= 97 && ch <= 122) || ch == 95 || ch >= 161;
@@ -23,4 +23,10 @@ export const modulePrefix = new ExternalTokenizer((input, stack) => {
   if (input.peek(pos) != colon || !isIdentifierStart(input.peek(pos + 1))) return;
   if (!stack.canShift(ModulePrefix)) return;
   input.acceptToken(ModulePrefix, pos);
+});
+
+// Reads the `/` between the segments of a client resource access, as in
+// `cl->/orders/[id]`, so that it isn't read as a division.
+export const pathSlash = new ExternalTokenizer((input, stack) => {
+  if (input.next == slash && input.peek(1) != slash && stack.canShift(pathSlashTerm)) input.acceptToken(pathSlashTerm, 1);
 });

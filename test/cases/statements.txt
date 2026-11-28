@@ -1,0 +1,103 @@
+# Declarations and assignments
+
+function f() {
+    int x = 1;
+    string[] names = [];
+    map<int> counts = {};
+    var total = 0;
+    names[0] = "a";
+    total += x;
+    [x, total] = [total, x];
+    _ = g();
+}
+
+==>
+
+Program(FunctionDeclaration(function,FunctionName,ParamList("(",")"),Block("{",VariableDeclaration(BuiltinType(int),VariableDefinition,"=",Number,";"),VariableDeclaration(ArrayType(BuiltinType(string),"[","]"),VariableDefinition,"=",ListConstructor("[","]"),";"),VariableDeclaration(ParameterizedType(map,TypeArgs("<",BuiltinType(int),">")),VariableDefinition,"=",MappingConstructor("{","}"),";"),VariableDeclaration(var,VariableDefinition,"=",Number,";"),AssignmentStatement(IndexExpression(VariableName,"[",Number,"]"),"=",String,";"),CompoundAssignmentStatement(VariableName,CompoundAssignOp("+="),VariableName,";"),AssignmentStatement(ListConstructor("[",VariableName,",",VariableName,"]"),"=",ListConstructor("[",VariableName,",",VariableName,"]"),";"),AssignmentStatement(VariableName,"=",CallExpression(VariableName,ArgList("(",")")),";"),"}")))
+
+# If and else
+
+function f(int n) {
+    if n > 0 {
+        a();
+    } else if n < 0 {
+        b();
+    } else {
+        c();
+    }
+}
+
+==>
+
+Program(FunctionDeclaration(function,FunctionName,ParamList("(",Parameter(BuiltinType(int),VariableDefinition),")"),Block("{",IfStatement(if,BinaryExpression(VariableName,">",Number),Block("{",ExpressionStatement(CallExpression(VariableName,ArgList("(",")")),";"),"}"),else,IfStatement(if,BinaryExpression(VariableName,"<",Number),Block("{",ExpressionStatement(CallExpression(VariableName,ArgList("(",")")),";"),"}"),else,Block("{",ExpressionStatement(CallExpression(VariableName,ArgList("(",")")),";"),"}"))),"}")))
+
+# Loops
+
+function f(int[] xs) {
+    foreach int x in xs {
+        continue;
+    }
+    foreach int i in 0 ..< 10 {
+    }
+    foreach var [k, v] in m.entries() {
+    }
+    while true {
+        break;
+    }
+}
+
+==>
+
+Program(FunctionDeclaration(function,FunctionName,ParamList("(",Parameter(ArrayType(BuiltinType(int),"[","]"),VariableDefinition),")"),Block("{",ForeachStatement(foreach,BuiltinType(int),VariableDefinition,in,VariableName,Block("{",ContinueStatement(continue,";"),"}")),ForeachStatement(foreach,BuiltinType(int),VariableDefinition,in,RangeExpression(Number,"..<",Number),Block("{","}")),ForeachStatement(foreach,var,ListBindingPattern("[",VariableDefinition,",",VariableDefinition,"]"),in,CallExpression(MemberExpression(VariableName,".",PropertyName),ArgList("(",")")),Block("{","}")),WhileStatement(while,BooleanLiteral(true),Block("{",BreakStatement(break,";"),"}")),"}")))
+
+# Match
+
+function f(any x) returns string {
+    match x {
+        0 | 1 => {
+            return "small";
+        }
+        var [a, b] if a == b => {
+            return "pair";
+        }
+        _ => {
+            return "other";
+        }
+    }
+}
+
+==>
+
+Program(FunctionDeclaration(function,FunctionName,ParamList("(",Parameter(BuiltinType(any),VariableDefinition),")"),ReturnType(returns,BuiltinType(string)),Block("{",MatchStatement(match,VariableName,MatchBody("{",MatchClause(Number,"|",Number,"=>",Block("{",ReturnStatement(return,String,";"),"}")),MatchClause(var,ListBindingPattern("[",VariableDefinition,",",VariableDefinition,"]"),MatchGuard(if,BinaryExpression(VariableName,"==",VariableName)),"=>",Block("{",ReturnStatement(return,String,";"),"}")),MatchClause(VariableName,"=>",Block("{",ReturnStatement(return,String,";"),"}")),"}")),"}")))
+
+# Check and error handling
+
+function f() returns error? {
+    int n = check int:fromString("1");
+    int m = checkpanic int:fromString("2");
+    do {
+        fail error("bad");
+    } on fail error e {
+        panic e;
+    }
+}
+
+==>
+
+Program(FunctionDeclaration(function,FunctionName,ParamList("(",")"),ReturnType(returns,OptionalType(BuiltinType(error),"?")),Block("{",VariableDeclaration(BuiltinType(int),VariableDefinition,"=",CheckExpression(check,CallExpression(QualifiedName(ModulePrefix,":",VariableName),ArgList("(",String,")"))),";"),VariableDeclaration(BuiltinType(int),VariableDefinition,"=",CheckExpression(checkpanic,CallExpression(QualifiedName(ModulePrefix,":",VariableName),ArgList("(",String,")"))),";"),DoStatement(do,Block("{",FailStatement(fail,ErrorConstructor(error,ArgList("(",String,")")),";"),"}"),OnFailClause(on,fail,BuiltinType(error),VariableDefinition,Block("{",PanicStatement(panic,VariableName,";"),"}"))),"}")))
+
+# Lock and query action
+
+function f() {
+    lock {
+        count += 1;
+    }
+    check from var x in xs
+        do {
+            total += x;
+        };
+}
+
+==>
+
+Program(FunctionDeclaration(function,FunctionName,ParamList("(",")"),Block("{",LockStatement(lock,Block("{",CompoundAssignmentStatement(VariableName,CompoundAssignOp("+="),Number,";"),"}")),ExpressionStatement(CheckExpression(check,QueryAction(FromClause(from,var,VariableDefinition,in,VariableName),DoClause(do,Block("{",CompoundAssignmentStatement(VariableName,CompoundAssignOp("+="),VariableName,";"),"}")))),";"),"}")))

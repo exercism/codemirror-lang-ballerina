@@ -1,0 +1,112 @@
+# Imports
+
+import ballerina/io;
+import ballerina/lang.'int as ints;
+
+==>
+
+Program(ImportDeclaration(import,OrgName,"/",ModuleName,";"),ImportDeclaration(import,OrgName,"/",ModuleName("."),as,ImportPrefix,";"))
+
+# Function with an error return
+
+public function main() returns error? {
+    io:println("Hello, World!");
+}
+
+==>
+
+Program(Modifier(public),FunctionDeclaration(function,FunctionName,ParamList("(",")"),ReturnType(returns,OptionalType(BuiltinType(error),"?")),Block("{",ExpressionStatement(CallExpression(QualifiedName(ModulePrefix,":",VariableName),ArgList("(",String,")")),";"),"}")))
+
+# Expression-bodied function
+
+function square(int n) returns int => n * n;
+
+==>
+
+Program(FunctionDeclaration(function,FunctionName,ParamList("(",Parameter(BuiltinType(int),VariableDefinition),")"),ReturnType(returns,BuiltinType(int)),"=>",BinaryExpression(VariableName,"*",VariableName),";"))
+
+# Record types
+
+type Person record {|
+    string name;
+    int age?;
+    readonly int id;
+    string...;
+|};
+
+type Point record {
+    int x = 0;
+    *Base;
+};
+
+==>
+
+Program(TypeDeclaration(type,TypeDefinition,RecordType(record,"{|",FieldDeclaration(BuiltinType(string),FieldDefinition,";"),FieldDeclaration(BuiltinType(int),FieldDefinition,"?",";"),FieldDeclaration(readonly,BuiltinType(int),FieldDefinition,";"),RestField(BuiltinType(string),"...",";"),"|}"),";"),TypeDeclaration(type,TypeDefinition,RecordType(record,"{",FieldDeclaration(BuiltinType(int),FieldDefinition,"=",Number,";"),TypeInclusion("*",TypeName,";"),"}"),";"))
+
+# Union, optional and array types
+
+type Result int|string|error?;
+
+type Grid int[][];
+
+==>
+
+Program(TypeDeclaration(type,TypeDefinition,OptionalType(UnionType(UnionType(BuiltinType(int),"|",BuiltinType(string)),"|",BuiltinType(error)),"?"),";"),TypeDeclaration(type,TypeDefinition,ArrayType(ArrayType(BuiltinType(int),"[","]"),"[","]"),";"))
+
+# Constants, enums and module variables
+
+const int MAX = 10;
+const NAME = "x";
+enum Color { RED, GREEN = "g" }
+configurable int port = 8080;
+final map<int> scores = {"a": 1};
+
+==>
+
+Program(ConstDeclaration(const,BuiltinType(int),VariableDefinition,"=",Number,";"),ConstDeclaration(const,VariableDefinition,"=",String,";"),EnumDeclaration(enum,TypeDefinition,EnumBody("{",EnumMember(VariableDefinition),",",EnumMember(VariableDefinition,"=",String),"}")),Modifier(configurable),ModuleVariableDeclaration(BuiltinType(int),VariableDefinition,"=",Number,";"),Modifier(final),ModuleVariableDeclaration(ParameterizedType(map,TypeArgs("<",BuiltinType(int),">")),VariableDefinition,"=",MappingConstructor("{",Field(String,":",Number),"}"),";"))
+
+# Class
+
+class Counter {
+    private int count = 0;
+
+    function init(int initial) {
+        self.count = initial;
+    }
+
+    public isolated function next() returns int {
+        self.count += 1;
+        return self.count;
+    }
+}
+
+==>
+
+Program(ClassDeclaration(class,TypeDefinition,ClassBody("{",Modifier(private),FieldDeclaration(BuiltinType(int),FieldDefinition,"=",Number,";"),FunctionDeclaration(function,FunctionName,ParamList("(",Parameter(BuiltinType(int),VariableDefinition),")"),Block("{",AssignmentStatement(MemberExpression(self,".",PropertyName),"=",VariableName,";"),"}")),Modifier(public),Modifier(isolated),FunctionDeclaration(function,FunctionName,ParamList("(",")"),ReturnType(returns,BuiltinType(int)),Block("{",CompoundAssignmentStatement(MemberExpression(self,".",PropertyName),CompoundAssignOp("+="),Number,";"),ReturnStatement(return,MemberExpression(self,".",PropertyName),";"),"}")),"}")))
+
+# Service with resources
+
+service /api on new http:Listener(9090) {
+    resource function get greeting(string name) returns string {
+        return "Hello " + name;
+    }
+
+    resource function post 'order/[string id](@http:Payload Order & readonly body) returns http:Created|error {
+        return http:CREATED;
+    }
+}
+
+==>
+
+Program(ServiceDeclaration(service,ServicePath("/",PathSegment),on,NewExpression(new,QualifiedType(ModulePrefix,":",TypeName),ArgList("(",Number,")")),ClassBody("{",ResourceFunctionDeclaration(resource,function,AccessorName,ResourcePath(PathSegment),ParamList("(",Parameter(BuiltinType(string),VariableDefinition),")"),ReturnType(returns,BuiltinType(string)),Block("{",ReturnStatement(return,BinaryExpression(String,"+",VariableName),";"),"}")),ResourceFunctionDeclaration(resource,function,AccessorName,ResourcePath(PathSegment,"/",ResourceParameter("[",BuiltinType(string),VariableDefinition,"]")),ParamList("(",Parameter(Annotation("@",QualifiedType(ModulePrefix,":",TypeName)),IntersectionType(TypeName,"&",BuiltinType(readonly)),VariableDefinition),")"),ReturnType(returns,UnionType(QualifiedType(ModulePrefix,":",TypeName),"|",BuiltinType(error))),Block("{",ReturnStatement(return,QualifiedName(ModulePrefix,":",VariableName),";"),"}")),"}")))
+
+# Annotations
+
+@test:Config {}
+function testAdd() {
+    test:assertEquals(add(1, 2), 3);
+}
+
+==>
+
+Program(Annotation("@",QualifiedType(ModulePrefix,":",TypeName),MappingConstructor("{","}")),FunctionDeclaration(function,FunctionName,ParamList("(",")"),Block("{",ExpressionStatement(CallExpression(QualifiedName(ModulePrefix,":",VariableName),ArgList("(",CallExpression(VariableName,ArgList("(",Number,",",Number,")")),",",Number,")")),";"),"}")))

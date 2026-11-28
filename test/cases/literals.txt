@@ -1,0 +1,73 @@
+# Numbers
+
+const a = 42;
+const b = 0xFF;
+const c = 3.14;
+const d = 1.5e10;
+const e = 2.5d;
+const f = 1.0f;
+
+==>
+
+Program(ConstDeclaration(const,VariableDefinition,"=",Number,";"),ConstDeclaration(const,VariableDefinition,"=",Number,";"),ConstDeclaration(const,VariableDefinition,"=",Number,";"),ConstDeclaration(const,VariableDefinition,"=",Number,";"),ConstDeclaration(const,VariableDefinition,"=",Number,";"),ConstDeclaration(const,VariableDefinition,"=",Number,";"))
+
+# Strings and escapes
+
+const s = "line\n\"quoted\" \u{1F600}";
+
+==>
+
+Program(ConstDeclaration(const,VariableDefinition,"=",String,";"))
+
+# Booleans, nil and null
+
+const t = true;
+const u = ();
+const v = null;
+
+==>
+
+Program(ConstDeclaration(const,VariableDefinition,"=",BooleanLiteral(true),";"),ConstDeclaration(const,VariableDefinition,"=",NilLiteral("(",")"),";"),ConstDeclaration(const,VariableDefinition,"=",NullLiteral(null),";"))
+
+# Byte arrays
+
+const bytes = base16 `aabbcc`;
+
+==>
+
+Program(ConstDeclaration(const,VariableDefinition,"=",ByteArrayLiteral(base16),";"))
+
+# Comments
+
+// A line comment
+# A documentation comment
+# + x - a parameter
+function f(int x) {
+}
+
+==>
+
+Program(LineComment,DocComment,DocComment,FunctionDeclaration(function,FunctionName,ParamList("(",Parameter(BuiltinType(int),VariableDefinition),")"),Block("{","}")))
+
+# Quoted identifiers
+
+function sum(int 'limit) returns int {
+    return 'limit + string:'join(",", "a").length();
+}
+
+==>
+
+Program(FunctionDeclaration(function,FunctionName,ParamList("(",Parameter(BuiltinType(int),VariableDefinition),")"),ReturnType(returns,BuiltinType(int)),Block("{",ReturnStatement(return,BinaryExpression(VariableName,"+",CallExpression(MemberExpression(CallExpression(QualifiedName(ModulePrefix,":",VariableName),ArgList("(",String,",",String,")")),".",PropertyName),ArgList("(",")"))),";"),"}")))
+
+# XML navigation
+
+function f(xml content) {
+    xmlns "http://example.com" as s;
+    foreach xml:Element x in content/**/<s:Event> {
+        var v = x/<s:value>/*;
+    }
+}
+
+==>
+
+Program(FunctionDeclaration(function,FunctionName,ParamList("(",Parameter(BuiltinType(xml),VariableDefinition),")"),Block("{",XmlnsDeclaration(xmlns,String,as,VariableDefinition,";"),ForeachStatement(foreach,QualifiedType(ModulePrefix,":",TypeName),VariableDefinition,in,XmlStepExpression(VariableName,"/","**","/","<",XmlName(ModulePrefix,":"),">"),Block("{",VariableDeclaration(var,VariableDefinition,"=",XmlStepExpression(XmlStepExpression(VariableName,"/","<",XmlName(ModulePrefix,":"),">"),"/","*"),";"),"}")),"}")))

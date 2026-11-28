@@ -1,0 +1,112 @@
+# Operators
+
+function f() {
+    int a = 1 + 2 * 3 - -4;
+    boolean b = x < y && !z || a >= b;
+    int c = a >> 2;
+    int? d = e ?: 0;
+    var t = x > 0 ? "pos" : "neg";
+}
+
+==>
+
+Program(FunctionDeclaration(function,FunctionName,ParamList("(",")"),Block("{",VariableDeclaration(BuiltinType(int),VariableDefinition,"=",BinaryExpression(BinaryExpression(Number,"+",BinaryExpression(Number,"*",Number)),"-",UnaryExpression("-",Number)),";"),VariableDeclaration(BuiltinType(boolean),VariableDefinition,"=",BinaryExpression(BinaryExpression(BinaryExpression(VariableName,"<",VariableName),"&&",UnaryExpression("!",VariableName)),"||",BinaryExpression(VariableName,">=",VariableName)),";"),VariableDeclaration(BuiltinType(int),VariableDefinition,"=",BinaryExpression(VariableName,">",">",Number),";"),VariableDeclaration(OptionalType(BuiltinType(int),"?"),VariableDefinition,"=",BinaryExpression(VariableName,"?:",Number),";"),VariableDeclaration(var,VariableDefinition,"=",ConditionalExpression(BinaryExpression(VariableName,">",Number),"?",String,":",String),";"),"}")))
+
+# Type tests and casts
+
+function f(any x) {
+    boolean b = x is int;
+    boolean c = x !is string;
+    float f = <float>x;
+}
+
+==>
+
+Program(FunctionDeclaration(function,FunctionName,ParamList("(",Parameter(BuiltinType(any),VariableDefinition),")"),Block("{",VariableDeclaration(BuiltinType(boolean),VariableDefinition,"=",TypeTestExpression(VariableName,is,BuiltinType(int)),";"),VariableDeclaration(BuiltinType(boolean),VariableDefinition,"=",TypeTestExpression(VariableName,"!",is,BuiltinType(string)),";"),VariableDeclaration(BuiltinType(float),VariableDefinition,"=",TypeCastExpression("<",BuiltinType(float),">",VariableName),";"),"}")))
+
+# Member access and calls
+
+function f() {
+    int n = xs.length();
+    string s = person.name;
+    var v = rec?.field;
+    io:println(int:max(1, 2));
+    xs.sort(key = isolated function(int a) returns int => a);
+}
+
+==>
+
+Program(FunctionDeclaration(function,FunctionName,ParamList("(",")"),Block("{",VariableDeclaration(BuiltinType(int),VariableDefinition,"=",CallExpression(MemberExpression(VariableName,".",PropertyName),ArgList("(",")")),";"),VariableDeclaration(BuiltinType(string),VariableDefinition,"=",MemberExpression(VariableName,".",PropertyName),";"),VariableDeclaration(var,VariableDefinition,"=",MemberExpression(VariableName,"?.",PropertyName),";"),ExpressionStatement(CallExpression(QualifiedName(ModulePrefix,":",VariableName),ArgList("(",CallExpression(QualifiedName(ModulePrefix,":",VariableName),ArgList("(",Number,",",Number,")")),")")),";"),ExpressionStatement(CallExpression(MemberExpression(VariableName,".",PropertyName),ArgList("(",NamedArgument(ArgumentName,"=",FunctionExpression(isolated,function,ParamList("(",Parameter(BuiltinType(int),VariableDefinition),")"),ReturnType(returns,BuiltinType(int)),"=>",VariableName)),")")),";"),"}")))
+
+# Templates
+
+function f(string name) returns string {
+    string a = string `Hello, ${name}!`;
+    var r = re `[a-z]+`;
+    return a;
+}
+
+==>
+
+Program(FunctionDeclaration(function,FunctionName,ParamList("(",Parameter(BuiltinType(string),VariableDefinition),")"),ReturnType(returns,BuiltinType(string)),Block("{",VariableDeclaration(BuiltinType(string),VariableDefinition,"=",TemplateString(string,Interpolation(InterpolationStart,VariableName,InterpolationEnd)),";"),VariableDeclaration(var,VariableDefinition,"=",TemplateString(re),";"),ReturnStatement(return,VariableName,";"),"}")))
+
+# Lambdas
+
+function f() {
+    var double = function(int x) returns int => x * 2;
+    var add = (a, b) => a + b;
+    int[] ys = xs.map(x => x + 1);
+}
+
+==>
+
+Program(FunctionDeclaration(function,FunctionName,ParamList("(",")"),Block("{",VariableDeclaration(var,VariableDefinition,"=",FunctionExpression(function,ParamList("(",Parameter(BuiltinType(int),VariableDefinition),")"),ReturnType(returns,BuiltinType(int)),"=>",BinaryExpression(VariableName,"*",Number)),";"),VariableDeclaration(var,VariableDefinition,"=",ArrowFunction(InferredParamList("(",VariableDefinition,",",VariableDefinition,")"),"=>",BinaryExpression(VariableName,"+",VariableName)),";"),VariableDeclaration(ArrayType(BuiltinType(int),"[","]"),VariableDefinition,"=",CallExpression(MemberExpression(VariableName,".",PropertyName(map)),ArgList("(",ArrowFunction(VariableDefinition,"=>",BinaryExpression(VariableName,"+",Number)),")")),";"),"}")))
+
+# Query expressions
+
+function f(int[] xs) returns int[] {
+    return from int x in xs
+        where x % 2 == 0
+        let int y = x * x
+        order by y descending
+        limit 3
+        select y;
+}
+
+==>
+
+Program(FunctionDeclaration(function,FunctionName,ParamList("(",Parameter(ArrayType(BuiltinType(int),"[","]"),VariableDefinition),")"),ReturnType(returns,ArrayType(BuiltinType(int),"[","]")),Block("{",ReturnStatement(return,QueryExpression(FromClause(from,BuiltinType(int),VariableDefinition,in,VariableName),WhereClause(where,BinaryExpression(BinaryExpression(VariableName,"%",Number),"==",Number)),LetClause(let,LetVariable(BuiltinType(int),VariableDefinition,"=",BinaryExpression(VariableName,"*",VariableName))),OrderByClause(order,by,OrderKey(VariableName,descending)),LimitClause(limit,Number),SelectClause(select,VariableName)),";"),"}")))
+
+# Let expression
+
+function f(int n) returns int =>
+    let int sq = n * n in sq + 1;
+
+==>
+
+Program(FunctionDeclaration(function,FunctionName,ParamList("(",Parameter(BuiltinType(int),VariableDefinition),")"),ReturnType(returns,BuiltinType(int)),"=>",LetExpression(let,LetVariable(BuiltinType(int),VariableDefinition,"=",BinaryExpression(VariableName,"*",VariableName)),in,BinaryExpression(VariableName,"+",Number)),";"))
+
+# Constructors
+
+function f() {
+    Point p = {x: 1, y: 2, ...rest};
+    var t = table key(id) [{id: 1}, {id: 2}];
+    var e = error("failed", code = 1);
+    var o = new Counter(0);
+    http:Client c = check new ("http://localhost:9090");
+}
+
+==>
+
+Program(FunctionDeclaration(function,FunctionName,ParamList("(",")"),Block("{",VariableDeclaration(TypeName,VariableDefinition,"=",MappingConstructor("{",Field(PropertyName,":",Number),",",Field(PropertyName,":",Number),",",Spread("...",VariableName),"}"),";"),VariableDeclaration(var,VariableDefinition,"=",TableConstructor(table,KeySpecifier(key,"(",PropertyName,")"),"[",MappingConstructor("{",Field(PropertyName,":",Number),"}"),",",MappingConstructor("{",Field(PropertyName,":",Number),"}"),"]"),";"),VariableDeclaration(var,VariableDefinition,"=",ErrorConstructor(error,ArgList("(",String,",",NamedArgument(ArgumentName,"=",Number),")")),";"),VariableDeclaration(var,VariableDefinition,"=",NewExpression(new,TypeName,ArgList("(",Number,")")),";"),VariableDeclaration(QualifiedType(ModulePrefix,":",TypeName),VariableDefinition,"=",CheckExpression(check,NewExpression(new,ArgList("(",String,")"))),";"),"}")))
+
+# Remote and resource calls
+
+function f() returns error? {
+    string s = check cl->get("/greeting");
+    json j = check cl->/orders/[id].post(payload);
+}
+
+==>
+
+Program(FunctionDeclaration(function,FunctionName,ParamList("(",")"),ReturnType(returns,OptionalType(BuiltinType(error),"?")),Block("{",VariableDeclaration(BuiltinType(string),VariableDefinition,"=",CheckExpression(check,RemoteCallExpression(VariableName,"->",PropertyName,ArgList("(",String,")"))),";"),VariableDeclaration(BuiltinType(json),VariableDefinition,"=",CheckExpression(check,CallExpression(MemberExpression(ResourceAccessExpression(VariableName,"->","/",PathSegment,"/","[",VariableName,"]"),".",PropertyName),ArgList("(",VariableName,")"))),";"),"}")))
