@@ -1,7 +1,15 @@
 {
   "name": "@exercism/codemirror-lang-ballerina",
-  "version": "0.0.1",
+  "version": "1.0.0",
   "description": "Ballerina language support for CodeMirror, with completion, as used on Exercism",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/exercism/codemirror-lang-ballerina.git"
+  },
+  "homepage": "https://github.com/exercism/codemirror-lang-ballerina#readme",
+  "bugs": {
+    "url": "https://github.com/exercism/codemirror-lang-ballerina/issues"
+  },
   "scripts": {
     "prepare": "bun --bun rollup -c",
     "test": "bun test",
@@ -15,6 +23,9 @@
     "require": "./dist/index.cjs"
   },
   "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
   "sideEffects": false,
   "publishConfig": {
     "access": "public"
