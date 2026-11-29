@@ -1,6 +1,6 @@
 {
   "name": "@exercism/codemirror-lang-ballerina",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Ballerina language support for CodeMirror, with completion, as used on Exercism",
   "repository": {
     "type": "git",
